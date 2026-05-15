@@ -1,8 +1,5 @@
 {
   "profiles": {
-    "Bseprite (Package)": {
-      "commandName": "MsixPackage"
-    },
     "Bseprite (Unpackaged)": {
       "commandName": "Project"
     }

@@ -18,7 +18,6 @@ using Windows.Storage;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 using Bseprite.Models;
-using Bseprite.Services;
 
 namespace Bseprite
 {
@@ -27,7 +26,6 @@ namespace Bseprite
     public sealed partial class MainWindow : Window
     {
         private ProjectData _currentProject = new ProjectData();
-        private UpdateService _updateService = new UpdateService();
         private Dictionary<string, BitmapImage> _loadedTilesets = new Dictionary<string, BitmapImage>();
         private string? _activeTilesetPath;
         
@@ -83,30 +81,6 @@ namespace Bseprite
             _navTimer.Interval = TimeSpan.FromMilliseconds(16);
             _navTimer.Tick += OnNavTimerTick;
             _navTimer.Start();
-
-            _ = CheckForUpdatesAsync();
-        }
-
-        private async Task CheckForUpdatesAsync()
-        {
-            var result = await _updateService.CheckForUpdatesAsync();
-            if (result.IsUpdateAvailable && !string.IsNullOrEmpty(result.DownloadUrl))
-            {
-                ContentDialog updateDialog = new ContentDialog
-                {
-                    Title = "Update Available",
-                    Content = $"A new version ({result.LatestVersion}) is available.\n\nChanges:\n{result.Changelog}",
-                    PrimaryButtonText = "Download & Install",
-                    CloseButtonText = "Later",
-                    XamlRoot = this.Content.XamlRoot
-                };
-
-                var dialogResult = await updateDialog.ShowAsync();
-                if (dialogResult == ContentDialogResult.Primary)
-                {
-                    await Windows.System.Launcher.LaunchUriAsync(new Uri(result.DownloadUrl));
-                }
-            }
         }
 
         private void HidePreviews()

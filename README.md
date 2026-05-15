@@ -28,9 +28,9 @@
 
 ### Installation
 
-1.  Go to the [Releases](https://github.com/YOUR_GITHUB_USERNAME/Bseprite/releases) page.
-2.  Download the latest `.msix` or `.exe` installer.
-3.  Run the installer and follow the prompts.
+1.  Go to the [Releases](https://github.com/MS-Harine/Bseprite/releases) page.
+2.  Download the latest `.zip` file.
+3.  Extract the zip and run `Bseprite.exe`.
 
 ## 🛠️ Development
 
@@ -38,15 +38,8 @@ If you want to build the project from source:
 
 1.  Clone the repository:
     ```bash
-    git clone https://github.com/YOUR_GITHUB_USERNAME/Bseprite.git
+    git clone https://github.com/MS-Harine/Bseprite.git
     ```
 2.  Open `Bseprite.slnx` (or `.csproj`) in Visual Studio 2022.
 3.  Ensure the "Windows App SDK" workload is installed.
 4.  Build and Run (F5).
-
-## 🔄 Auto-Update Mechanism
-
-The app uses a custom `UpdateService` that:
-1.  Fetches the latest release info from the GitHub API.
-2.  Compares the local version with the remote tag (e.g., `v1.0.1`).
-3.  Prompts the user to download if a new version is available.
