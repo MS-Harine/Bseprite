@@ -55,6 +55,11 @@ namespace Bseprite
         public MainWindow()
         {
             this.InitializeComponent();
+            var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
+            var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
+            appWindow.SetIcon("Assets/logo.ico");
+
             LayerListView.ItemsSource = _selectedLayers;
             
             if (this.Content is FrameworkElement root)
