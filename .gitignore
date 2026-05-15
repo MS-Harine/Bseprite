@@ -1,0 +1,52 @@
+## Visual Studio
+.vs/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.vsp
+*.vspx
+*.sap
+*.psess
+*.vsp
+*.vspx
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+## NuGet
+packages/
+*.nuget.props
+*.nuget.targets
+project.assets.json
+project.lock.json
+
+## MSBuild
+msbuild.log
+msbuild.err
+msbuild.wrn
+
+## Windows App SDK / WinUI 3
+AppPackages/
+BundleArtifacts/
+Generated Files/
+_Package/
+*.appx
+*.msix
+*.msixbundle
+*.appxbundle
+*.appinstaller
+
+## OS
+[Tt]humbs.db
+[Dd]esktop.ini
+
+## Temporary/Cache
+*.log
+*.tmp
+*.cache
+.ntvs_analysis.dat
+node_modules/
