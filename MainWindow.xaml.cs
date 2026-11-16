@@ -1,516 +1,199 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
-using Microsoft.UI.Xaml.Shapes;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using System.Text.Json;
-using System.Threading.Tasks;
-using Windows.Foundation;
-using Windows.Storage;
-using Windows.Storage.Pickers;
-using WinRT.Interop;
-using Bseprite.Models;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using AvalonDock.Layout;
+using AvalonDock.Serializer.Xml;
+using AvalonDock.Themes;
+using AvalonDock.Themes.VS;
+using Bseprite.Resources;
+using Bseprite.Services;
+using Bseprite.Views;
 
 namespace Bseprite
 {
-    public enum ToolMode { Draw, Eraser, Select }
-
-    public sealed partial class MainWindow : Window
+    public partial class MainWindow : Window
     {
-        private ProjectData _currentProject = new ProjectData();
-        private Dictionary<string, BitmapImage> _loadedTilesets = new Dictionary<string, BitmapImage>();
-        private string? _activeTilesetPath;
-        
-        private Rect? _selectedTileRect;
-        private int _currentZIndex = 0;
-
-        // Selection & Mode State
-        private ToolMode _currentTool = ToolMode.Draw;
-        private ObservableCollection<TileItem> _selectedLayers = new ObservableCollection<TileItem>();
-
-        // Drag & Multi-Select State
-        private bool _isMarqueeSelection = false;
-        private bool _isDraggingSelection = false;
-        private Point _dragStartPos;
-        private List<Point> _initialTilePositions = new List<Point>();
-        private Point _marqueeStartPos;
-
-        // Placement tracking to prevent duplicates during drag
-        private double _lastPlacedX = -1;
-        private double _lastPlacedY = -1;
-
-        // Navigation state
-        private DispatcherTimer _navTimer;
-        private HashSet<Windows.System.VirtualKey> _pressedKeys = new HashSet<Windows.System.VirtualKey>();
-        private const double ScrollSpeed = 20.0;
+        private string? _defaultLayout;
 
         public MainWindow()
         {
-            this.InitializeComponent();
-            var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-            var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
-            var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
-            appWindow.SetIcon("Assets/logo.ico");
+            InitializeComponent();
+            StateChanged += (_, _) => UpdateMaximizedState();
 
-            LayerListView.ItemsSource = _selectedLayers;
-            
-            if (this.Content is FrameworkElement root)
+            StatusPositionText.Text = Strings.Format("Status.Position", 0, 0);
+
+            ApplyDockTheme();
+            ThemeService.EffectiveThemeChanged += OnEffectiveThemeChanged;
+            Closed += (_, _) => ThemeService.EffectiveThemeChanged -= OnEffectiveThemeChanged;
+
+            InitializeMap();
+            InitializeTilesets();
+            InitializeHistory();
+
+            // Snapshot the XAML-defined layout so Window > Reset Window Layout can restore it.
+            Loaded += (_, _) => _defaultLayout = SaveLayout();
+        }
+
+        #region Window chrome
+
+        private void UpdateMaximizedState()
+        {
+            UpdateMaximizedMargin();
+            bool max = WindowState == WindowState.Maximized;
+            MaximizeButton.ToolTip = Strings.Get(max ? "TitleBar.Restore" : "TitleBar.Maximize");
+            MaximizeIcon.Text = max ? "" : "";
+        }
+
+        // With a custom WindowChrome, a maximized window extends past the screen edges
+        // by the resize border thickness; pad the content so nothing gets clipped.
+        private void UpdateMaximizedMargin()
+        {
+            var b = SystemParameters.WindowResizeBorderThickness;
+            RootGrid.Margin = WindowState == WindowState.Maximized
+                ? new Thickness(b.Left + 4, b.Top + 4, b.Right + 4, b.Bottom + 4)
+                : new Thickness(0);
+        }
+
+        private void OnMinimizeClick(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+
+        private void OnMaximizeRestoreClick(object sender, RoutedEventArgs e)
+        {
+            if (WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(this);
+            else SystemCommands.MaximizeWindow(this);
+        }
+
+        private void OnCloseClick(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
+
+        private void OnExitClick(object sender, RoutedEventArgs e) => Close();
+
+        #endregion
+
+        #region Docking
+
+        // The Fluent theme is driven by ThemeService; keep AvalonDock in the same light/dark mode.
+        private void ApplyDockTheme()
+        {
+            bool light = ThemeService.IsLight;
+            DockManager.Theme = light ? new VS2026LightTheme() : new VS2026DarkTheme();
+            Themes.BrandDockColors.Apply(DockManager, light);
+        }
+
+        private void OnEffectiveThemeChanged(object? sender, EventArgs e) => ApplyDockTheme();
+
+        // View menu: list every tool window in the layout (including hidden ones),
+        // so newly added LayoutAnchorables show up without extra wiring.
+        private void OnViewMenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (!ReferenceEquals(e.OriginalSource, ViewMenu)) return;
+
+            ViewMenu.Items.Clear();
+
+            var anchorables = DockManager.Layout.Descendents().OfType<LayoutAnchorable>()
+                .Concat(DockManager.Layout.Hidden)
+                .Distinct();
+
+            foreach (var anchorable in anchorables)
             {
-                root.KeyDown += OnKeyDown;
-                root.KeyUp += OnKeyUp;
-                root.Loaded += (s, e) => {
-                    root.Focus(FocusState.Programmatic);
-                    // Center the view on the 20k x 20k canvas
-                    if (MapScrollViewer != null)
-                    {
-                        MapScrollViewer.ChangeView(10000 - 400, 10000 - 300, null, true);
-                    }
+                var item = new MenuItem { Header = anchorable.Title, IsCheckable = true, IsChecked = anchorable.IsVisible };
+                item.Click += (_, _) =>
+                {
+                    if (anchorable.IsVisible) anchorable.Hide();
+                    else anchorable.Show();
                 };
-                root.PointerPressed += (s, e) => root.Focus(FocusState.Programmatic);
+                ViewMenu.Items.Add(item);
             }
 
-            if (MapCanvas != null)
+            ViewMenu.Items.Add(new Separator());
+
+            var statusItem = new MenuItem { Header = Strings.Get("Menu.View.StatusBar"), IsCheckable = true, IsChecked = StatusBar.Visibility == Visibility.Visible };
+            statusItem.Click += (_, _) =>
+                StatusBar.Visibility = StatusBar.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            ViewMenu.Items.Add(statusItem);
+        }
+
+        private string SaveLayout()
+        {
+            using var writer = new StringWriter();
+            new XmlLayoutSerializer(DockManager).Serialize(writer);
+            return writer.ToString();
+        }
+
+        private void OnResetLayoutClick(object sender, RoutedEventArgs e)
+        {
+            if (_defaultLayout is null) return;
+            using var reader = new StringReader(_defaultLayout);
+            // Contents are re-attached by ContentId, so existing controls are reused.
+            new XmlLayoutSerializer(DockManager).Deserialize(reader);
+        }
+
+        #endregion
+
+        #region Settings
+
+        private const string SettingsContentId = "Settings";
+
+        private void OnOpenSettingsClick(object sender, RoutedEventArgs e) => OpenSettings();
+
+        private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            // Settings is reading a key for a shortcut: let it through untouched.
+            if (Shortcuts.IsCapturing) return;
+
+            if (HandlePanKeyDown(e))
             {
-                MapCanvas.PointerExited += (s, e) => HidePreviews();
+                e.Handled = true;
             }
-
-            _navTimer = new DispatcherTimer();
-            _navTimer.Interval = TimeSpan.FromMilliseconds(16);
-            _navTimer.Tick += OnNavTimerTick;
-            _navTimer.Start();
-        }
-
-        private void HidePreviews()
-        {
-            if (DrawPreview != null) DrawPreview.Visibility = Visibility.Collapsed;
-            if (EraserPreview != null) EraserPreview.Visibility = Visibility.Collapsed;
-            if (MarqueeRect != null) MarqueeRect.Visibility = Visibility.Collapsed;
-        }
-
-        private void OnNavTimerTick(object? sender, object e)
-        {
-            if (MapScrollViewer == null) return;
-            double h = MapScrollViewer.HorizontalOffset;
-            double v = MapScrollViewer.VerticalOffset;
-            bool moved = false;
-            if (_pressedKeys.Contains(Windows.System.VirtualKey.W)) { v -= ScrollSpeed; moved = true; }
-            if (_pressedKeys.Contains(Windows.System.VirtualKey.S)) { v += ScrollSpeed; moved = true; }
-            if (_pressedKeys.Contains(Windows.System.VirtualKey.A)) { h -= ScrollSpeed; moved = true; }
-            if (_pressedKeys.Contains(Windows.System.VirtualKey.D)) { h += ScrollSpeed; moved = true; }
-            if (moved)
+            else if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
             {
-                MapScrollViewer.ChangeView(h, v, null, true);
+                OpenSettings();
+                e.Handled = true;
             }
-        }
-
-        private void OnToolButtonClick(object sender, RoutedEventArgs e)
-        {
-            if (sender is ToggleButton clickedButton)
+            else if (HandleEscape(e) || HandleToolShortcut(e))
             {
-                if (clickedButton == DrawModeButton) SetTool(ToolMode.Draw);
-                else if (clickedButton == EraserModeButton) SetTool(ToolMode.Eraser);
-                else if (clickedButton == SelectModeButton) SetTool(ToolMode.Select);
-            }
-        }
-
-        private void SetTool(ToolMode mode)
-        {
-            _currentTool = mode;
-            if (DrawModeButton != null) DrawModeButton.IsChecked = (mode == ToolMode.Draw);
-            if (EraserModeButton != null) EraserModeButton.IsChecked = (mode == ToolMode.Eraser);
-            if (SelectModeButton != null) SelectModeButton.IsChecked = (mode == ToolMode.Select);
-            HidePreviews();
-            ClearSelection();
-        }
-
-        private void ClearSelection()
-        {
-            _selectedLayers.Clear();
-            if (MapSelectionHighlight != null) MapSelectionHighlight.Visibility = Visibility.Collapsed;
-        }
-
-        private void OnKeyDown(object sender, KeyRoutedEventArgs e)
-        {
-            _pressedKeys.Add(e.Key);
-            if (e.Key == Windows.System.VirtualKey.B) SetTool(ToolMode.Draw);
-            else if (e.Key == Windows.System.VirtualKey.E) SetTool(ToolMode.Eraser);
-            else if (e.Key == Windows.System.VirtualKey.V) SetTool(ToolMode.Select);
-            else if (e.Key == Windows.System.VirtualKey.Delete && _currentTool == ToolMode.Select)
-            {
-                var toDelete = _selectedLayers.ToList();
-                foreach (var tile in toDelete) RemoveTile(tile);
+                e.Handled = true;
             }
         }
 
-        private void OnKeyUp(object sender, KeyRoutedEventArgs e) => _pressedKeys.Remove(e.Key);
-
-        private void OnDeleteLayerClick(object sender, RoutedEventArgs e)
+        private void OnWindowPreviewKeyUp(object sender, KeyEventArgs e)
         {
-            if (sender is Button btn && btn.DataContext is TileItem tile) RemoveTile(tile);
+            if (HandlePanKeyUp(e)) e.Handled = true;
         }
 
-        private void RemoveTile(TileItem tile)
-        {
-            if (tile.VisualElement != null && MapCanvas != null) MapCanvas.Children.Remove(tile.VisualElement);
-            _currentProject.PlacedTiles.Remove(tile);
-            _selectedLayers.Remove(tile);
-            if (_selectedLayers.Count == 0 && MapSelectionHighlight != null) MapSelectionHighlight.Visibility = Visibility.Collapsed;
-        }
+        // Alt+Tab etc. while holding the pan key: we'd never see the key-up.
+        private void OnWindowDeactivated(object? sender, EventArgs e) => ReleasePanKey();
 
-        private async void OnLoadImageClick(object sender, RoutedEventArgs e)
+        // Settings open as a document tab (like VS / VS Code); reuse the tab if it's already open.
+        private void OpenSettings()
         {
-            var picker = new FileOpenPicker();
-            InitializePicker(picker);
-            picker.FileTypeFilter.Add(".png");
-            picker.FileTypeFilter.Add(".jpg");
-            picker.FileTypeFilter.Add(".jpeg");
-
-            var file = await picker.PickSingleFileAsync();
-            if (file != null)
+            var existing = DockManager.Layout.Descendents().OfType<LayoutDocument>()
+                .FirstOrDefault(d => d.ContentId == SettingsContentId);
+            if (existing is not null)
             {
-                if (!_currentProject.ImagePaths.Contains(file.Path))
-                {
-                    _currentProject.ImagePaths.Add(file.Path);
-                    var bmp = new BitmapImage(new Uri(file.Path));
-                    _loadedTilesets[file.Path] = bmp;
-                    TilesetSelector.Items.Add(System.IO.Path.GetFileName(file.Path));
-                }
-                TilesetSelector.SelectedIndex = _currentProject.ImagePaths.IndexOf(file.Path);
-            }
-        }
-
-        private void OnTilesetSelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (TilesetSelector.SelectedIndex >= 0)
-            {
-                _activeTilesetPath = _currentProject.ImagePaths[TilesetSelector.SelectedIndex];
-                var bmp = _loadedTilesets[_activeTilesetPath];
-                if (TilesetImage != null) TilesetImage.Source = bmp;
-                bmp.ImageOpened += (s, ev) => {
-                    if (TilesetCanvas != null) { TilesetCanvas.Width = bmp.PixelWidth; TilesetCanvas.Height = bmp.PixelHeight; }
-                    DrawGridOverlay();
-                };
-                if (bmp.PixelWidth > 0) { TilesetCanvas.Width = bmp.PixelWidth; TilesetCanvas.Height = bmp.PixelHeight; DrawGridOverlay(); }
-            }
-        }
-
-        private void InitializePicker(object obj)
-        {
-            var windowHandle = WindowNative.GetWindowHandle(this);
-            WinRT.Interop.InitializeWithWindow.Initialize(obj, windowHandle);
-        }
-
-        private void DrawGridOverlay()
-        {
-            if (TilesetGridOverlay == null || MapGridBackground == null || TilesetCanvas == null || GridWidthBox == null || GridHeightBox == null) return;
-            TilesetGridOverlay.Children.Clear(); MapGridBackground.Children.Clear();
-            int w = (int)GridWidthBox.Value; int h = (int)GridHeightBox.Value;
-            if (w <= 0 || h <= 0) return;
-            var brush = new SolidColorBrush(Microsoft.UI.Colors.Gray) { Opacity = 0.1 };
-            DrawGridOnCanvas(TilesetGridOverlay, TilesetCanvas.Width, TilesetCanvas.Height, w, h, brush);
-            DrawGridOnCanvas(MapGridBackground, MapGridBackground.Width, MapGridBackground.Height, w, h, brush);
-        }
-
-        private void DrawGridOnCanvas(Canvas target, double width, double height, int w, int h, Brush brush)
-        {
-            for (double x = 0; x <= width; x += w) target.Children.Add(new Line { X1 = x, Y1 = 0, X2 = x, Y2 = height, Stroke = brush, StrokeThickness = 0.5 });
-            for (double y = 0; y <= height; y += h) target.Children.Add(new Line { X1 = 0, Y1 = y, X2 = width, Y2 = y, Stroke = brush, StrokeThickness = 0.5 });
-        }
-
-        private void OnTilesetPointerPressed(object sender, PointerRoutedEventArgs e)
-        {
-            if (TilesetCanvas == null || GridWidthBox == null || GridHeightBox == null || SelectionRect == null || _activeTilesetPath == null) return;
-            var pos = e.GetCurrentPoint(TilesetCanvas).Position;
-            int w = (int)GridWidthBox.Value; int h = (int)GridHeightBox.Value;
-            if (w <= 0 || h <= 0) return;
-            int tileX = (int)(pos.X / w) * w; int tileY = (int)(pos.Y / h) * h;
-            _selectedTileRect = new Rect(tileX, tileY, w, h);
-            SelectionRect.Visibility = Visibility.Visible;
-            SelectionRect.Width = w; SelectionRect.Height = h;
-            Canvas.SetLeft(SelectionRect, tileX); Canvas.SetTop(SelectionRect, tileY);
-        }
-
-        private void OnMapPointerPressed(object sender, PointerRoutedEventArgs e)
-        {
-            if (MapCanvas == null) return;
-            var pos = e.GetCurrentPoint(MapCanvas).Position;
-
-            if (_currentTool == ToolMode.Select)
-            {
-                // Check if clicking on an existing selection to start drag
-                bool clickedOnSelection = _selectedLayers.Any(t => 
-                    pos.X >= t.CanvasX && pos.X <= t.CanvasX + t.SourceWidth &&
-                    pos.Y >= t.CanvasY && pos.Y <= t.CanvasY + t.SourceHeight);
-
-                if (clickedOnSelection)
-                {
-                    _isDraggingSelection = true;
-                    _dragStartPos = pos;
-                    _initialTilePositions = _selectedLayers.Select(t => new Point(t.CanvasX, t.CanvasY)).ToList();
-                    MapCanvas.CapturePointer(e.Pointer);
-                }
-                else
-                {
-                    // Start Marquee Selection
-                    _isMarqueeSelection = true;
-                    _marqueeStartPos = pos;
-                    ClearSelection();
-                    if (MarqueeRect != null)
-                    {
-                        MarqueeRect.Visibility = Visibility.Visible;
-                        MarqueeRect.Width = 0; MarqueeRect.Height = 0;
-                        Canvas.SetLeft(MarqueeRect, pos.X); Canvas.SetTop(MarqueeRect, pos.Y);
-                    }
-                    MapCanvas.CapturePointer(e.Pointer);
-                }
-            }
-            else if (_currentTool == ToolMode.Eraser) EraseTile(e);
-            else { _lastPlacedX = -1; _lastPlacedY = -1; PlaceTile(e, isPressed: true); }
-        }
-
-        private void OnMapPointerMoved(object sender, PointerRoutedEventArgs e)
-        {
-            if (MapCanvas == null) return;
-            var pos = e.GetCurrentPoint(MapCanvas).Position;
-
-            if (_currentTool == ToolMode.Select)
-            {
-                if (_isDraggingSelection)
-                {
-                    double dx = pos.X - _dragStartPos.X;
-                    double dy = pos.Y - _dragStartPos.Y;
-
-                    for (int i = 0; i < _selectedLayers.Count; i++)
-                    {
-                        var tile = _selectedLayers[i];
-                        double nx = _initialTilePositions[i].X + dx;
-                        double ny = _initialTilePositions[i].Y + dy;
-
-                        // Snap to grid if not holding Ctrl
-                        if (!e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Control))
-                        {
-                            nx = Math.Floor(nx / GridWidthBox.Value) * GridWidthBox.Value;
-                            ny = Math.Floor(ny / GridHeightBox.Value) * GridHeightBox.Value;
-                        }
-
-                        tile.CanvasX = nx; tile.CanvasY = ny;
-                        if (tile.VisualElement != null)
-                        {
-                            Canvas.SetLeft(tile.VisualElement, nx);
-                            Canvas.SetTop(tile.VisualElement, ny);
-                        }
-                    }
-                    UpdateSelectionHighlight();
-                }
-                else if (_isMarqueeSelection && MarqueeRect != null)
-                {
-                    double x = Math.Min(pos.X, _marqueeStartPos.X);
-                    double y = Math.Min(pos.Y, _marqueeStartPos.Y);
-                    double w = Math.Abs(pos.X - _marqueeStartPos.X);
-                    double h = Math.Abs(pos.Y - _marqueeStartPos.Y);
-
-                    MarqueeRect.Width = w; MarqueeRect.Height = h;
-                    Canvas.SetLeft(MarqueeRect, x); Canvas.SetTop(MarqueeRect, y);
-                }
-            }
-            else if (_currentTool == ToolMode.Draw) { UpdateDrawPreview(e); if (e.GetCurrentPoint(MapCanvas).Properties.IsLeftButtonPressed) PlaceTile(e, isPressed: false); }
-            else if (_currentTool == ToolMode.Eraser) { UpdateEraserPreview(e); if (e.GetCurrentPoint(MapCanvas).Properties.IsLeftButtonPressed) EraseTile(e); }
-        }
-
-        private void OnMapPointerReleased(object sender, PointerRoutedEventArgs e)
-        {
-            if (MapCanvas == null) return;
-
-            if (_isMarqueeSelection)
-            {
-                var rect = new Rect(Canvas.GetLeft(MarqueeRect), Canvas.GetTop(MarqueeRect), MarqueeRect.Width, MarqueeRect.Height);
-                var tiles = _currentProject.PlacedTiles.Where(t => 
-                    t.CanvasX < rect.Right && t.CanvasX + t.SourceWidth > rect.Left &&
-                    t.CanvasY < rect.Bottom && t.CanvasY + t.SourceHeight > rect.Top
-                ).ToList();
-
-                foreach (var t in tiles) _selectedLayers.Add(t);
-                UpdateSelectionHighlight();
-                if (MarqueeRect != null) MarqueeRect.Visibility = Visibility.Collapsed;
-            }
-
-            _isMarqueeSelection = false;
-            _isDraggingSelection = false;
-            MapCanvas.ReleasePointerCapture(e.Pointer);
-        }
-
-        private void UpdateSelectionHighlight()
-        {
-            if (MapSelectionHighlight == null || _selectedLayers.Count == 0)
-            {
-                if (MapSelectionHighlight != null) MapSelectionHighlight.Visibility = Visibility.Collapsed;
+                existing.IsActive = true;
                 return;
             }
 
-            double minX = _selectedLayers.Min(t => t.CanvasX);
-            double minY = _selectedLayers.Min(t => t.CanvasY);
-            double maxX = _selectedLayers.Max(t => t.CanvasX + t.SourceWidth);
-            double maxY = _selectedLayers.Max(t => t.CanvasY + t.SourceHeight);
+            var pane = DockManager.Layout.Descendents().OfType<LayoutDocumentPane>().FirstOrDefault();
+            if (pane is null) return;
 
-            MapSelectionHighlight.Visibility = Visibility.Visible;
-            MapSelectionHighlight.Width = maxX - minX;
-            MapSelectionHighlight.Height = maxY - minY;
-            Canvas.SetLeft(MapSelectionHighlight, minX);
-            Canvas.SetTop(MapSelectionHighlight, minY);
-        }
-
-        private void UpdateDrawPreview(PointerRoutedEventArgs e)
-        {
-            if (DrawPreview == null || _selectedTileRect == null || MapCanvas == null) return;
-            var pos = e.GetCurrentPoint(MapCanvas).Position;
-            double x = pos.X; double y = pos.Y;
-            bool isFree = e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Control);
-            int w = (int)_selectedTileRect.Value.Width; int h = (int)_selectedTileRect.Value.Height;
-            if (!isFree) { x = Math.Floor(x / w) * w; y = Math.Floor(y / h) * h; } else { x -= w / 2.0; y -= h / 2.0; }
-            DrawPreview.Visibility = Visibility.Visible;
-            DrawPreview.Width = w; DrawPreview.Height = h;
-            Canvas.SetLeft(DrawPreview, x); Canvas.SetTop(DrawPreview, y);
-            Canvas.SetZIndex(DrawPreview, 1000000);
-        }
-
-        private void UpdateEraserPreview(PointerRoutedEventArgs e)
-        {
-            if (EraserPreview == null || MapCanvas == null || GridWidthBox == null || GridHeightBox == null) return;
-            var pos = e.GetCurrentPoint(MapCanvas).Position;
-            int w = (int)GridWidthBox.Value; int h = (int)GridHeightBox.Value;
-            double x = Math.Floor(pos.X / w) * w; double y = Math.Floor(pos.Y / h) * h;
-            EraserPreview.Visibility = Visibility.Visible;
-            EraserPreview.Width = w; EraserPreview.Height = h;
-            Canvas.SetLeft(EraserPreview, x); Canvas.SetTop(EraserPreview, y);
-            Canvas.SetZIndex(EraserPreview, 1000000);
-        }
-
-        private void EraseTile(PointerRoutedEventArgs e)
-        {
-            if (MapCanvas == null || GridWidthBox == null || GridHeightBox == null) return;
-            var pos = e.GetCurrentPoint(MapCanvas).Position;
-            int w = (int)GridWidthBox.Value; int h = (int)GridHeightBox.Value;
-            double x = Math.Floor(pos.X / w) * w; double y = Math.Floor(pos.Y / h) * h;
-            var toDelete = _currentProject.PlacedTiles.Where(t => t.CanvasX == x && t.CanvasY == y).ToList();
-            foreach (var tile in toDelete) RemoveTile(tile);
-        }
-
-        private void SelectTile(PointerRoutedEventArgs e)
-        {
-            // Handled in OnMapPointerPressed/Released for multi-select
-        }
-
-        private void PlaceTile(PointerRoutedEventArgs e, bool isPressed)
-        {
-            if (_selectedTileRect == null || _activeTilesetPath == null || MapCanvas == null) return;
-            var pos = e.GetCurrentPoint(MapCanvas).Position;
-            double x = pos.X; double y = pos.Y;
-            bool isFree = e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Control);
-            if (isFree && !isPressed) return;
-            int w = (int)_selectedTileRect.Value.Width; int h = (int)_selectedTileRect.Value.Height;
-            if (!isFree) { x = Math.Floor(x / w) * w; y = Math.Floor(y / h) * h; if (x == _lastPlacedX && y == _lastPlacedY) return; _lastPlacedX = x; _lastPlacedY = y; } else { x -= w / 2.0; y -= h / 2.0; }
-            var newItem = CreateTileItem(_activeTilesetPath, (int)_selectedTileRect.Value.X, (int)_selectedTileRect.Value.Y, w, h, x, y);
-            if (newItem != null) _currentProject.PlacedTiles.Add(newItem);
-        }
-
-        private TileItem? CreateTileItem(string imgPath, int srcX, int srcY, int srcW, int srcH, double canvasX, double canvasY)
-        {
-            if (!_loadedTilesets.ContainsKey(imgPath) || MapCanvas == null) return null;
-            var bmp = _loadedTilesets[imgPath];
-            var tileContainer = new Grid { Width = srcW, Height = srcH, Clip = new RectangleGeometry { Rect = new Rect(0, 0, srcW, srcH) }, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-            var img = new Image { Source = bmp, Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-srcX, -srcY, 0, 0), IsHitTestVisible = false };
-            tileContainer.Children.Add(img);
-            _currentZIndex++;
-            Canvas.SetLeft(tileContainer, canvasX); Canvas.SetTop(tileContainer, canvasY); Canvas.SetZIndex(tileContainer, _currentZIndex);
-            MapCanvas.Children.Add(tileContainer);
-            return new TileItem { ImagePath = imgPath, SourceX = srcX, SourceY = srcY, SourceWidth = srcW, SourceHeight = srcH, CanvasX = canvasX, CanvasY = canvasY, ZIndex = _currentZIndex, VisualElement = tileContainer, PreviewSource = bmp };
-        }
-
-        private void OnGridSizeChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-        {
-            if (_currentProject == null || GridWidthBox == null || GridHeightBox == null) return;
-            _currentProject.TileWidth = (int)GridWidthBox.Value;
-            _currentProject.TileHeight = (int)GridHeightBox.Value;
-            DrawGridOverlay();
-        }
-
-        private async void OnSaveProjectClick(object sender, RoutedEventArgs e)
-        {
-            var picker = new FileSavePicker(); InitializePicker(picker);
-            picker.FileTypeChoices.Add("Bseprite Project", new List<string>() { ".bsp" });
-            picker.SuggestedFileName = "NewProject";
-            var file = await picker.PickSaveFileAsync();
-            if (file != null) { var json = JsonSerializer.Serialize(_currentProject); await FileIO.WriteTextAsync(file, json); }
-        }
-
-        private async void OnLoadProjectClick(object sender, RoutedEventArgs e)
-        {
-            var picker = new FileOpenPicker(); InitializePicker(picker);
-            picker.FileTypeFilter.Add(".bsp");
-            var file = await picker.PickSingleFileAsync();
-            if (file != null)
+            var document = new LayoutDocument
             {
-                var json = await FileIO.ReadTextAsync(file);
-                var project = JsonSerializer.Deserialize<ProjectData>(json);
-                if (project != null)
-                {
-                    _currentProject = project;
-                    if (GridWidthBox != null) GridWidthBox.Value = project.TileWidth;
-                    if (GridHeightBox != null) GridHeightBox.Value = project.TileHeight;
-                    TilesetSelector.Items.Clear(); _loadedTilesets.Clear();
-                    foreach (var path in project.ImagePaths)
-                    {
-                        var bmp = new BitmapImage(new Uri(path)); _loadedTilesets[path] = bmp;
-                        TilesetSelector.Items.Add(System.IO.Path.GetFileName(path));
-                    }
-                    if (TilesetSelector.Items.Count > 0) TilesetSelector.SelectedIndex = 0;
-                    RestoreTiles();
-                }
-            }
+                Title = Strings.Get("Settings.Title"),
+                ContentId = SettingsContentId,
+                Content = new SettingsView(),
+            };
+            pane.Children.Add(document);
+            document.IsActive = true;
         }
 
-        private void RestoreTiles()
-        {
-            if (MapCanvas == null) return;
-            MapCanvas.Children.Clear(); _currentZIndex = 0;
-            var tiles = _currentProject.PlacedTiles.OrderBy(t => t.ZIndex).ToList();
-            _currentProject.PlacedTiles.Clear();
-            foreach (var tile in tiles)
-            {
-                if (tile.ImagePath != null)
-                {
-                    var newItem = CreateTileItem(tile.ImagePath, tile.SourceX, tile.SourceY, tile.SourceWidth, tile.SourceHeight, tile.CanvasX, tile.CanvasY);
-                    if (newItem != null) _currentProject.PlacedTiles.Add(newItem);
-                }
-            }
-        }
+        #endregion
 
-        private async void OnExportPngClick(object sender, RoutedEventArgs e)
-        {
-            if (MapCanvas == null) return;
-            var rtb = new RenderTargetBitmap(); await rtb.RenderAsync(MapCanvas);
-            var picker = new FileSavePicker(); InitializePicker(picker);
-            picker.FileTypeChoices.Add("PNG Image", new List<string>() { ".png" });
-            var file = await picker.PickSaveFileAsync();
-            if (file != null)
-            {
-                using (var stream = await file.OpenAsync(FileAccessMode.ReadWrite))
-                {
-                    var pixels = await rtb.GetPixelsAsync();
-                    var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
-                    byte[] pixelArray = WindowsRuntimeBufferExtensions.ToArray(pixels, 0, (int)pixels.Length);
-                    encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, (uint)rtb.PixelWidth, (uint)rtb.PixelHeight, 96, 96, pixelArray);
-                    await encoder.FlushAsync();
-                }
-            }
-        }
+        // Not implemented yet.
+
+        private void OnSaveProjectClick(object sender, RoutedEventArgs e) { }
+        private void OnLoadProjectClick(object sender, RoutedEventArgs e) { }
+        private void OnExportPngClick(object sender, RoutedEventArgs e) { }
+
     }
 }

@@ -1,0 +1,156 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!--
+        UI strings. Use from XAML with {StaticResource Key}, from code with Strings.Get("Key")
+        or Strings.Format("Key", args...) for entries containing {0}, {1}, ...
+        Menu headers use "_X" for the access key (shown as (X) in Korean UI convention).
+        WPF wraps Korean per character, so longer centered texts use an explicit line break
+        (&#10; with xml:space="preserve") at a natural word boundary.
+    -->
+
+    <!-- ===== App ===== -->
+    <sys:String x:Key="App.Name">Bseprite</sys:String>
+    <sys:String x:Key="App.Description">타일맵 편집기</sys:String>
+    <sys:String x:Key="Project.Untitled">제목 없음</sys:String>
+    <sys:String x:Key="Document.Untitled">제목 없음.bsp</sys:String>
+
+    <!-- ===== Menu ===== -->
+    <sys:String x:Key="Menu.File">파일(_F)</sys:String>
+    <sys:String x:Key="Menu.File.OpenProject">프로젝트 열기(_O)...</sys:String>
+    <sys:String x:Key="Menu.File.SaveProject">프로젝트 저장(_S)</sys:String>
+    <sys:String x:Key="Menu.File.AddTileset">타일셋 추가(_A)...</sys:String>
+    <sys:String x:Key="Menu.File.ExportPng">PNG로 내보내기(_E)...</sys:String>
+    <sys:String x:Key="Menu.File.Exit">끝내기(_X)</sys:String>
+
+    <sys:String x:Key="Menu.Edit">편집(_E)</sys:String>
+    <sys:String x:Key="Menu.Edit.Undo">실행 취소(_U)</sys:String>
+    <sys:String x:Key="Menu.Edit.UndoWithName">실행 취소(_U): {0}</sys:String>
+    <sys:String x:Key="Menu.Edit.Redo">다시 실행(_R)</sys:String>
+    <sys:String x:Key="Menu.Edit.RedoWithName">다시 실행(_R): {0}</sys:String>
+    <sys:String x:Key="Menu.Edit.Delete">삭제(_D)</sys:String>
+
+    <sys:String x:Key="Menu.View">보기(_V)</sys:String>
+    <sys:String x:Key="Menu.View.ToolWindowsPlaceholder">(도구 창)</sys:String>
+    <sys:String x:Key="Menu.View.StatusBar">상태 표시줄(_S)</sys:String>
+
+    <sys:String x:Key="Menu.Window">창(_W)</sys:String>
+    <sys:String x:Key="Menu.Window.ResetLayout">창 레이아웃 초기화(_R)</sys:String>
+
+    <sys:String x:Key="Menu.Tools">도구(_T)</sys:String>
+    <sys:String x:Key="Menu.Tools.Brush">브러시(_B)</sys:String>
+    <sys:String x:Key="Menu.Tools.Eraser">지우개(_E)</sys:String>
+    <sys:String x:Key="Menu.Tools.Select">선택(_S)</sys:String>
+    <sys:String x:Key="Menu.Tools.Settings">설정(_O)...</sys:String>
+
+    <sys:String x:Key="Menu.Help">도움말(_H)</sys:String>
+    <sys:String x:Key="Menu.Help.About">Bseprite 정보(_A)</sys:String>
+
+    <!-- ===== Title bar ===== -->
+    <sys:String x:Key="TitleBar.Settings.ToolTip">설정 (Ctrl+,)</sys:String>
+    <sys:String x:Key="TitleBar.Minimize">최소화</sys:String>
+    <sys:String x:Key="TitleBar.Maximize">최대화</sys:String>
+    <sys:String x:Key="TitleBar.Restore">이전 크기로 복원</sys:String>
+    <sys:String x:Key="TitleBar.Close">닫기</sys:String>
+
+    <!-- ===== Toolbar ===== -->
+    <sys:String x:Key="Toolbar.OpenProject.ToolTip">프로젝트 열기 (Ctrl+O)</sys:String>
+    <sys:String x:Key="Toolbar.SaveProject.ToolTip">프로젝트 저장 (Ctrl+S)</sys:String>
+    <sys:String x:Key="Toolbar.Undo.ToolTip">실행 취소 (Ctrl+Z)</sys:String>
+    <sys:String x:Key="Toolbar.Redo.ToolTip">다시 실행 (Ctrl+Y)</sys:String>
+    <sys:String x:Key="Toolbar.AddTileset">타일셋 추가</sys:String>
+    <sys:String x:Key="Toolbar.Export">내보내기</sys:String>
+    <sys:String x:Key="Toolbar.Export.ToolTip">PNG로 내보내기</sys:String>
+    <sys:String x:Key="Toolbar.Brush.ToolTip">브러시 ({0})</sys:String>
+    <sys:String x:Key="Toolbar.Eraser.ToolTip">지우개 ({0})</sys:String>
+    <sys:String x:Key="Toolbar.Select.ToolTip">선택 ({0})</sys:String>
+    <sys:String x:Key="Toolbar.Grid">그리드</sys:String>
+    <sys:String x:Key="Toolbar.GridWidth.ToolTip">그리드 너비</sys:String>
+    <sys:String x:Key="Toolbar.GridHeight.ToolTip">그리드 높이</sys:String>
+
+    <!-- ===== Tools (names shown in the status bar etc.) ===== -->
+    <sys:String x:Key="Tool.Brush">브러시</sys:String>
+    <sys:String x:Key="Tool.Eraser">지우개</sys:String>
+    <sys:String x:Key="Tool.Select">선택</sys:String>
+
+    <!-- ===== Tool windows ===== -->
+    <sys:String x:Key="Tilesets.Title">타일셋</sys:String>
+    <sys:String x:Key="Tilesets.Empty.Title">타일셋 없음</sys:String>
+    <sys:String x:Key="Tilesets.Empty.Description" xml:space="preserve">이미지를 추가하면&#10;타일을 고를 수 있습니다.</sys:String>
+    <sys:String x:Key="Tilesets.Add.ToolTip">스프라이트 이미지 불러오기</sys:String>
+    <sys:String x:Key="Tilesets.Slice.TileSize">타일 크기</sys:String>
+    <sys:String x:Key="Tilesets.Slice.Offset">오프셋</sys:String>
+    <sys:String x:Key="Tilesets.Slice.Spacing">간격</sys:String>
+    <sys:String x:Key="Tilesets.Slice.TileSize.ToolTip">자를 타일 한 칸의 너비 × 높이 (px)</sys:String>
+    <sys:String x:Key="Tilesets.Slice.Offset.ToolTip">이미지 왼쪽 위에서 첫 타일까지의 여백 X × Y (px)</sys:String>
+    <sys:String x:Key="Tilesets.Slice.Spacing.ToolTip">타일과 타일 사이의 간격 X × Y (px)</sys:String>
+    <sys:String x:Key="Tilesets.Slice.Info">{0} × {1} 타일 · 이미지 {2} × {3} px</sys:String>
+    <sys:String x:Key="Tilesets.Selection">선택: {0} × {1} 타일</sys:String>
+    <sys:String x:Key="Tilesets.NoSelection">클릭하거나 드래그해 타일 선택</sys:String>
+
+    <sys:String x:Key="Layers.Title">레이어</sys:String>
+    <sys:String x:Key="Layers.Empty.Title">선택된 위치 없음</sys:String>
+    <sys:String x:Key="Layers.Empty.Description" xml:space="preserve">선택 도구로 맵을 클릭하면&#10;겹쳐진 타일이 표시됩니다.</sys:String>
+    <sys:String x:Key="Layers.Delete.ToolTip">삭제</sys:String>
+    <sys:String x:Key="Layers.Visibility.ToolTip">보이기 / 숨기기</sys:String>
+    <sys:String x:Key="Layers.Header">겹친 객체 {0}개 · 위쪽이 앞</sys:String>
+    <sys:String x:Key="Layers.Item.Single">타일</sys:String>
+    <sys:String x:Key="Layers.Item.Group">타일 묶음 ({0}칸)</sys:String>
+    <sys:String x:Key="Layers.Item.Detail">Z {0} · ({1}, {2}) · {3}</sys:String>
+
+    <sys:String x:Key="History.Title">작업 내역</sys:String>
+    <sys:String x:Key="History.Initial.New">새로 만들기</sys:String>
+    <sys:String x:Key="History.Initial.Open">열기</sys:String>
+    <sys:String x:Key="History.Position">{0} / {1} 단계</sys:String>
+
+    <!-- ===== Edit actions (names shown in the History panel) ===== -->
+    <sys:String x:Key="Action.GridSize">그리드 크기 변경</sys:String>
+    <sys:String x:Key="Action.AddTileset">타일셋 추가</sys:String>
+    <sys:String x:Key="Action.SliceTileset">자르기 설정 변경</sys:String>
+    <sys:String x:Key="Action.PlaceTiles">타일 배치</sys:String>
+    <sys:String x:Key="Action.EraseTiles">타일 지우기</sys:String>
+    <sys:String x:Key="Action.DeleteTiles">삭제</sys:String>
+    <sys:String x:Key="Action.MoveTiles">이동</sys:String>
+    <sys:String x:Key="Action.ShowTile">보이기</sys:String>
+    <sys:String x:Key="Action.HideTile">숨기기</sys:String>
+
+    <!-- ===== Status bar ===== -->
+    <sys:String x:Key="Status.Ready">준비</sys:String>
+    <sys:String x:Key="Status.Undone">실행 취소: {0}</sys:String>
+    <sys:String x:Key="Status.Redone">다시 실행: {0}</sys:String>
+    <sys:String x:Key="Status.SelectTileFirst">타일셋에서 배치할 타일을 먼저 선택하세요.</sys:String>
+    <sys:String x:Key="Status.SelectionCount">{0}개 선택됨</sys:String>
+    <sys:String x:Key="Status.Moving">이동 중: {0}, {1} px (Ctrl: 자유 이동)</sys:String>
+    <sys:String x:Key="Status.GridSize">그리드 {0} × {1}</sys:String>
+    <sys:String x:Key="Status.Position">X: {0}  Y: {1}</sys:String>
+    <sys:String x:Key="Status.Zoom">{0}%</sys:String>
+
+    <!-- ===== Dialogs ===== -->
+    <sys:String x:Key="Dialog.OpenImage.Title">스프라이트 이미지 불러오기</sys:String>
+    <sys:String x:Key="Dialog.OpenImage.Filter">이미지 파일 (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|모든 파일 (*.*)|*.*</sys:String>
+    <sys:String x:Key="Error.LoadImage" xml:space="preserve">이미지를 불러올 수 없습니다.&#10;&#10;{0}&#10;{1}</sys:String>
+
+    <!-- ===== Settings ===== -->
+    <sys:String x:Key="Settings.Title">설정</sys:String>
+    <sys:String x:Key="Settings.Section.Appearance">모양</sys:String>
+    <sys:String x:Key="Settings.Theme.Title">앱 테마</sys:String>
+    <sys:String x:Key="Settings.Theme.Description">밝게, 어둡게 또는 Windows 설정에 맞춥니다.</sys:String>
+    <sys:String x:Key="Settings.Theme.System">시스템 설정 사용</sys:String>
+    <sys:String x:Key="Settings.Theme.Light">밝게</sys:String>
+    <sys:String x:Key="Settings.Theme.Dark">어둡게</sys:String>
+    <sys:String x:Key="Settings.Section.Shortcuts">단축키</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Pan.Title">화면 이동</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Pan.Description">누른 채로 드래그하면 맵을 움직입니다.</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Brush.Title">브러시 도구</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Eraser.Title">지우개 도구</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Select.Title">선택 도구</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Tool.Description">누르면 이 도구로 바뀝니다.</sys:String>
+    <sys:String x:Key="Settings.Shortcut.PressKey">키를 누르세요…</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Change.ToolTip">클릭한 다음 새 키를 누르세요. Esc를 누르면 취소됩니다.</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Invalid">{0} 키는 단축키로 쓸 수 없습니다.</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Swapped">{0}의 키와 서로 바꿨습니다.</sys:String>
+    <sys:String x:Key="Settings.Shortcut.Reset">기본값으로 복원</sys:String>
+    <sys:String x:Key="Settings.Section.About">정보</sys:String>
+    <sys:String x:Key="Settings.Version">버전 {0}</sys:String>
+</ResourceDictionary>

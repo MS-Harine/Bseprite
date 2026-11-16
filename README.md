@@ -1,45 +1,55 @@
-# Bseprite 🎨
+# Bseprite
 
-**Bseprite** is a lightweight, modern tilemap editor built with WinUI 3 and .NET 8. It provides an intuitive interface for creating tile-based maps for games or other creative projects.
+<img src="Assets/logo.png" width="64" alt="Bseprite logo">
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Platform](https://img.shields.io/badge/platform-Windows-0078d7.svg)
+스프라이트 시트를 잘라 맵에 배치하는 Windows용 타일맵 편집기입니다.
+WPF(.NET 10)와 Fluent 테마로 만들었습니다.
 
-## ✨ Features
+## 주요 기능
 
-*   **Modern UI**: Beautiful Mica-based design that feels at home on Windows 11.
-*   **Tileset Management**: Load multiple images as tilesets and switch between them seamlessly.
-*   **Intuitive Editing**:
-    *   **Draw Tool (B)**: Place tiles with grid-snapping or free-form placement (Hold `Ctrl`).
-    *   **Eraser Tool (E)**: Quickly remove tiles.
-    *   **Select Tool (V)**: Marquee select and drag tiles to rearrange your map.
-*   **Flexible Grid**: Customize grid sizes (e.g., 16x16, 32x32) on the fly.
-*   **Layer View**: Manage overlapping tiles at any position.
-*   **Project Persistence**: Save and load your work as `.bsp` files.
-*   **Export**: Export your complete map as a high-quality PNG image.
-*   **Auto-Updates**: Automatically checks for new versions via GitHub Releases.
+- **타일셋**: 스프라이트 이미지를 불러와 타일 크기·오프셋·간격으로 자르기
+- **배치**: 타일 하나 또는 드래그로 고른 여러 타일을 하나의 객체로 배치
+- **도구**: 브러시 / 지우개 / 선택(클릭, 범위 선택, 드래그 이동, 삭제)
+- **레이어**: 선택한 위치에 겹친 객체를 z 순서로 보여주고, 보이기/숨기기·삭제
+- **작업 내역**: 모든 편집을 기록해 실행 취소/다시 실행, 원하는 단계로 이동
+- **설정**: 테마(시스템/밝게/어둡게), 단축키 변경
 
-## 🚀 Getting Started
+## 단축키
 
-### Prerequisites
+| 동작 | 키 |
+|---|---|
+| 브러시 / 지우개 / 선택 도구 | `B` / `E` / `V` (설정에서 변경 가능) |
+| 화면 이동 | `Space` + 드래그 (설정에서 변경 가능), 마우스 가운데 버튼 드래그 |
+| 확대 / 축소 | `Ctrl` + 휠 |
+| 실행 취소 / 다시 실행 | `Ctrl+Z` / `Ctrl+Y` |
+| 선택 삭제 | `Delete` |
+| 선택 해제 | `Esc` |
+| 자유 이동 (스냅 해제) | 이동 중 `Ctrl` |
+| 설정 | `Ctrl+,` |
 
-*   Windows 10 version 1809 (17763) or higher.
-*   [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0).
+## 빌드
 
-### Installation
+필요한 것: Windows 10 이상, [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-1.  Go to the [Releases](https://github.com/MS-Harine/Bseprite/releases) page.
-2.  Download the latest `.zip` file.
-3.  Extract the zip and run `Bseprite.exe`.
+```bash
+dotnet build
+dotnet run
+```
 
-## 🛠️ Development
+또는 Visual Studio에서 `Bseprite.slnx`를 열고 실행합니다.
 
-If you want to build the project from source:
+## 프로젝트 구조
 
-1.  Clone the repository:
-    ```bash
-    git clone https://github.com/MS-Harine/Bseprite.git
-    ```
-2.  Open `Bseprite.slnx` (or `.csproj`) in Visual Studio 2022.
-3.  Ensure the "Windows App SDK" workload is installed.
-4.  Build and Run (F5).
+| 폴더 | 내용 |
+|---|---|
+| `Models/` | 문서, 타일셋, 배치된 객체 |
+| `Editing/` | 실행 취소용 Action과 작업 내역 |
+| `Controls/` | 타일셋 보기, 맵 그리기(타일·그리드·미리보기) |
+| `Views/` | 설정, 작업 내역, 레이어 화면 |
+| `Services/` | 앱 설정, 테마, 단축키 |
+| `Resources/Strings.xaml` | UI 문자열 |
+
+## 앞으로 할 일
+
+- 프로젝트 저장 / 불러오기 (ver.2 형식, ver.1 파일 호환)
+- PNG로 내보내기

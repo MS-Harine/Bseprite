@@ -1,0 +1,101 @@
+<UserControl x:Class="Bseprite.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             PreviewKeyDown="OnPreviewKeyDown">
+
+    <!-- To add a setting: add a property to AppSettings, then a card below
+         (icon / title / description / control) under the matching section. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="36,24,36,36" MaxWidth="1000">
+            <TextBlock Text="{StaticResource Settings.Title}" FontSize="28" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+
+            <!-- ===== Appearance ===== -->
+            <TextBlock Text="{StaticResource Settings.Section.Appearance}" Style="{StaticResource SettingsSectionHeaderStyle}"/>
+
+            <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="&#xE790;" Style="{StaticResource IconTextStyle}" FontSize="20" Margin="4,0,20,0"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{StaticResource Settings.Theme.Title}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <TextBlock Text="{StaticResource Settings.Theme.Description}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <ComboBox x:Name="ThemeComboBox" Grid.Column="2" Width="200" VerticalAlignment="Center"
+                              SelectionChanged="OnThemeSelectionChanged">
+                        <ComboBoxItem Content="{StaticResource Settings.Theme.System}" Tag="System"/>
+                        <ComboBoxItem Content="{StaticResource Settings.Theme.Light}" Tag="Light"/>
+                        <ComboBoxItem Content="{StaticResource Settings.Theme.Dark}" Tag="Dark"/>
+                    </ComboBox>
+                </Grid>
+            </Border>
+
+            <!-- ===== Shortcuts ===== -->
+            <TextBlock Text="{StaticResource Settings.Section.Shortcuts}" Style="{StaticResource SettingsSectionHeaderStyle}"/>
+
+            <ItemsControl x:Name="ShortcutList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Glyph}" Style="{StaticResource IconTextStyle}" FontSize="20" Margin="4,0,20,0"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Description}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <!-- Click, then press the new key (Esc cancels) -->
+                                <Button x:Name="KeyButton" Grid.Column="2" MinWidth="140" VerticalAlignment="Center"
+                                        Content="{Binding KeyText}" Click="OnShortcutButtonClick"
+                                        LostKeyboardFocus="OnShortcutButtonLostFocus"
+                                        ToolTip="{StaticResource Settings.Shortcut.Change.ToolTip}"/>
+                            </Grid>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsCapturing}" Value="True">
+                                <Setter TargetName="KeyButton" Property="Style" Value="{DynamicResource AccentButtonStyle}"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <DockPanel Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Content="{StaticResource Settings.Shortcut.Reset}" Click="OnResetShortcutsClick"/>
+                <TextBlock x:Name="ShortcutMessage" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+
+            <!-- ===== About ===== -->
+            <TextBlock Text="{StaticResource Settings.Section.About}" Style="{StaticResource SettingsSectionHeaderStyle}"/>
+
+            <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Image Grid.Column="0" Source="/Assets/logo.png" Height="28" Margin="0,0,16,0"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{StaticResource App.Name}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <TextBlock Text="{StaticResource App.Description}" Style="{StaticResource CaptionTextStyle}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="VersionText" Grid.Column="2" VerticalAlignment="Center"
+                               Style="{StaticResource CaptionTextStyle}"/>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

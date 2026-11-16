@@ -1,16 +1,309 @@
-<?xml version="1.0" encoding="utf-8"?>
-<Application
-    x:Class="Bseprite.App"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:Bseprite">
+﻿<Application x:Class="Bseprite.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Bseprite"
+             StartupUri="MainWindow.xaml"
+             ThemeMode="System">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-                <!-- Other merged dictionaries here -->
+                <!-- UI strings -->
+                <ResourceDictionary Source="Resources/Strings.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-            <!-- Other app resources here -->
+
+            <!-- ================= Brand palette (derived from the logo) =================
+                 Primary   #655561  logo outline / letters  (H315 S9 L37)
+                 Secondary #7D929E  logo bottom band        (H202 S15 L56)
+                 Neutral   #B5B4BA  logo corner tone        (H250 S4 L72)
+                 Ramps keep the hue and step lightness; saturation is raised slightly on the
+                 lighter steps so the accent still reads as "plum" on dark backgrounds. -->
+            <Color x:Key="BrandPrimaryDark3Color">#FF32242F</Color>
+            <Color x:Key="BrandPrimaryDark2Color">#FF493744</Color>
+            <Color x:Key="BrandPrimaryColor">#FF655561</Color>
+            <Color x:Key="BrandPrimaryBaseColor">#FF956A8A</Color>
+            <Color x:Key="BrandPrimaryLight1Color">#FFB389A9</Color>
+            <Color x:Key="BrandPrimaryLight2Color">#FFCFABC6</Color>
+            <Color x:Key="BrandPrimaryLight3Color">#FFE5CDDF</Color>
+            <Color x:Key="BrandSecondaryDark1Color">#FF53656E</Color>
+            <Color x:Key="BrandSecondaryColor">#FF7D929E</Color>
+            <Color x:Key="BrandSecondaryLight1Color">#FF9DB2BE</Color>
+            <Color x:Key="BrandSecondaryLight2Color">#FFC0CFD8</Color>
+            <Color x:Key="BrandNeutralColor">#FFB5B4BA</Color>
+
+            <SolidColorBrush x:Key="BrandPrimaryBrush" Color="{StaticResource BrandPrimaryColor}"/>
+            <SolidColorBrush x:Key="BrandSecondaryBrush" Color="{StaticResource BrandSecondaryColor}"/>
+            <SolidColorBrush x:Key="BrandSecondaryLight1Brush" Color="{StaticResource BrandSecondaryLight1Color}"/>
+
+            <!-- Fluent accent ramp → brand primary. Fluent picks the shade per theme
+                 (dark: Light2 fill + black text, light: Dark1 fill + white text). -->
+            <Color x:Key="{x:Static SystemColors.AccentColorKey}">#FF956A8A</Color>
+            <Color x:Key="{x:Static SystemColors.AccentColorDark1Key}">#FF655561</Color>
+            <Color x:Key="{x:Static SystemColors.AccentColorDark2Key}">#FF493744</Color>
+            <Color x:Key="{x:Static SystemColors.AccentColorDark3Key}">#FF32242F</Color>
+            <Color x:Key="{x:Static SystemColors.AccentColorLight1Key}">#FFB389A9</Color>
+            <Color x:Key="{x:Static SystemColors.AccentColorLight2Key}">#FFCFABC6</Color>
+            <Color x:Key="{x:Static SystemColors.AccentColorLight3Key}">#FFE5CDDF</Color>
+
+            <!-- Status bar: brand primary in both themes (VS-style coloured status bar) -->
+            <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="{StaticResource BrandPrimaryColor}"/>
+            <SolidColorBrush x:Key="StatusBarForegroundBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="StatusBarSecondaryForegroundBrush" Color="#CCFFFFFF"/>
+
+            <!-- Segoe Fluent Icons (Win11), falls back to Segoe MDL2 Assets (Win10) -->
+            <FontFamily x:Key="SymbolThemeFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+            <Style x:Key="IconTextStyle" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource SymbolThemeFontFamily}"/>
+                <Setter Property="FontSize" Value="16"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+
+            <Style x:Key="CaptionTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </Style>
+            <Style x:Key="BodyStrongTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            </Style>
+
+            <Style x:Key="ToolbarSeparatorStyle" TargetType="Rectangle">
+                <Setter Property="Width" Value="1"/>
+                <Setter Property="Height" Value="18"/>
+                <Setter Property="Margin" Value="6,0"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Fill" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+            </Style>
+
+            <!-- Compact text box for small numeric fields (toolbar grid size).
+                 Fluent look, but without the Fluent "clear all" (X) button, which covers
+                 the digits in narrow boxes. Accent underline while focused. -->
+            <Style x:Key="CompactTextBoxStyle" TargetType="TextBox">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+                <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="SelectionBrush" Value="{DynamicResource AccentFillColorSelectedTextBackgroundBrush}"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Height" Value="28"/>
+                <Setter Property="Padding" Value="4,0"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TextBox">
+                            <Grid SnapsToDevicePixels="True">
+                                <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="1" CornerRadius="4"/>
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                              Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                                <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorInputActiveBrush}"/>
+                                    <Setter TargetName="FocusLine" Property="Visibility" Value="Visible"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Compact borderless toolbar button (VS-style) -->
+            <Style x:Key="ToolbarButtonStyle" TargetType="Button">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Padding" Value="6,0"/>
+                <Setter Property="MinWidth" Value="28"/>
+                <Setter Property="Height" Value="28"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4"
+                                    Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Tiny icon button for tool-window / tab headers -->
+            <Style x:Key="HeaderIconButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+                <Setter Property="MinWidth" Value="22"/>
+                <Setter Property="Width" Value="22"/>
+                <Setter Property="Height" Value="22"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </Style>
+
+            <!-- Toolbar toggle (tool selection): subtle fill + accent outline when checked -->
+            <Style x:Key="ToolbarToggleStyle" TargetType="RadioButton">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderBrush" Value="Transparent"/>
+                <Setter Property="Width" Value="28"/>
+                <Setter Property="Height" Value="28"/>
+                <Setter Property="Margin" Value="1,0"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1" CornerRadius="4" SnapsToDevicePixels="True">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+
+
+            <!-- Title bar caption buttons -->
+            <Style x:Key="CaptionButtonStyle" TargetType="Button">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Width" Value="46"/>
+                <Setter Property="Height" Value="40"/>
+                <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+                <Setter Property="IsTabStop" Value="False"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="CloseCaptionButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#FFC42B1C"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#E6C42B1C"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Compact top-level menu item for the title bar; submenu flyout mirrors the Fluent one -->
+            <ControlTemplate x:Key="TitleBarMenuItemTemplate" TargetType="MenuItem">
+                <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Margin="1,0" SnapsToDevicePixels="True">
+                    <Grid>
+                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"
+                                          Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsSubmenuOpen}"
+                               Placement="Bottom" HorizontalOffset="-12" VerticalOffset="1"
+                               AllowsTransparency="True" Focusable="False" PopupAnimation="None">
+                            <Border x:Name="SubmenuBorder" Margin="12,0,12,18" Padding="0,3" CornerRadius="8" BorderThickness="1"
+                                    BorderBrush="{DynamicResource FlyoutBorderBrush}" Background="{DynamicResource FlyoutBackground}"
+                                    SnapsToDevicePixels="True">
+                                <Border.Effect>
+                                    <DropShadowEffect ShadowDepth="6" Direction="270" Opacity="0.25" BlurRadius="20"/>
+                                </Border.Effect>
+                                <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter KeyboardNavigation.TabNavigation="Cycle"
+                                                    KeyboardNavigation.DirectionalNavigation="Cycle"
+                                                    Grid.IsSharedSizeScope="True"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsHighlighted" Value="True">
+                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsSubmenuOpen" Value="True">
+                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+
+            <!-- Settings page card (Windows Settings style) -->
+            <Style x:Key="SettingsCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="6"/>
+                <Setter Property="Padding" Value="16,12"/>
+                <Setter Property="MinHeight" Value="68"/>
+                <Setter Property="Margin" Value="0,0,0,4"/>
+            </Style>
+            <Style x:Key="SettingsSectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextStyle}">
+                <Setter Property="Margin" Value="0,24,0,8"/>
+            </Style>
+
+            <Style x:Key="StatusItemStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="10,0"/>
+                <Setter Property="Foreground" Value="{StaticResource StatusBarSecondaryForegroundBrush}"/>
+            </Style>
+
+            <!-- Map canvas colours (no Fluent counterpart). ThemeService sets "CanvasBackgroundBrush" and
+                 "CanvasGridDotBrush" to the light/dark variants at startup and on theme change; use them
+                 with DynamicResource. (No <StaticResource> alias here: WPF drops the entry right before
+                 such an alias in a deferred dictionary.) -->
+            <SolidColorBrush x:Key="CanvasBackgroundBrushDark" Color="#FF1F1F1F"/>
+            <SolidColorBrush x:Key="CanvasBackgroundBrushLight" Color="#FFFFFFFF"/>
+            <!-- Dots drawn at every grid intersection -->
+            <SolidColorBrush x:Key="CanvasGridDotBrushDark" Color="#66FFFFFF"/>
+            <SolidColorBrush x:Key="CanvasGridDotBrushLight" Color="#73000000"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
